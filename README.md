@@ -254,6 +254,20 @@ Rebind them in the browser: *Change shortcuts* in the popup opens the shortcut s
 | Area | drag on a non-text area |
 | Element on touch (device mode) | tap to highlight, tap again to annotate; *Double tap on touch* in the popup turns it off |
 | Save / newline / cancel | Enter / Shift+Enter / Esc |
+| See the element's CSS | *Inspector* in the note window |
+
+*Inspector* opens a panel next to the note window. *Computed* shows the box model and the computed
+styles that are not left at a default value, grouped by layout, box, text and colors. *Rules*
+lists the CSS rules of the page that match the element, highest priority first, as written
+(`var()` with its value), with their file (Vite gives the source path) and overridden declarations
+struck through. The copy button puts `property: value;` on the clipboard.
+
+Click a value to try another one on the page (Enter applies, Esc cancels, ↺ undoes). In *Computed*
+it goes in the element's style attribute; in *Rules* it changes the rule, so every element it
+matches. *Add to note* writes the changes into the note, old and new value per rule and file. The
+page gets its own CSS back when the inspector or the note closes; a re-render by the framework or a
+hot reload can also drop a change earlier. Stylesheets from another origin cannot be read by
+scripts, so their rules are not listed; cascade layers are not ranked.
 
 The device button of the toolbar (Chromium only) switches Desktop, Tablet (iPad Air, 820×1180) and
 Mobile (iPhone 14, 390×844): hovering it (or a tap on touch) opens a menu of the three, a click cycles them.
