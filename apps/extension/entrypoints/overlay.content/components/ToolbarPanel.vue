@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import type { OverlayAction, Shortcuts } from "../../../lib/messages";
-import type { OverlayState } from "../../../lib/overlay-state";
+import { newErrors, type OverlayState } from "../../../lib/overlay-state";
+import { errorSummary, isFirstParty, sinceLabel } from "../../../lib/page-errors";
 import type { Prefs } from "../../../lib/prefs";
 import { trusted } from "../../../lib/trusted";
 import { DEVICE_LABEL, DEVICE_ORDER, nextDevice, PRESETS, type DeviceId, type DeviceState } from "../../../lib/devices";
@@ -32,7 +33,15 @@ const emit = defineEmits<{
   retry: [];
   updatePrefs: [patch: Partial<Prefs>];
   setDevice: [device: DeviceId, landscape: boolean];
+  /** Whole-page annotation with the new errors, next to `anchor` (viewport point). */
+  openPage: [anchor: { x: number; y: number }];
 }>();
+
+/** Editor above the toolbar when it sits in the lower half of the viewport, below it otherwise. */
+function anchorOf(event: Event): { x: number; y: number } {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: rect.left, y: rect.top > window.innerHeight / 2 ? rect.top - 300 : rect.bottom };
+}
 
 const click = {
   annotate: trusted(() => emit("toggleAnnotate")),
@@ -53,7 +62,12 @@ const click = {
       if (props.device && device !== props.device.device) emit("setDevice", device, props.device.landscape);
     }),
   rotate: trusted(() => props.device && emit("setDevice", props.device.device, !props.device.landscape)),
+  errors: trusted((event: Event) => emit("openPage", anchorOf(event))),
 };
+
+/** Only the app's own errors not attached yet; the others stay in the editor's list. */
+const badgeErrors = computed(() => newErrors(props.state).filter(isFirstParty));
+const badgeTitle = computed(() => `${errorSummary(badgeErrors.value)} ${sinceLabel(props.state.errorsSince)}: click to report them`);
 
 const deviceTitle = computed(() => {
   const device = props.device?.device ?? "desktop";
@@ -290,6 +304,16 @@ function endDrag() {
         <Icon name="retry" /><span class="ua-button__label">Retry</span>
       </button>
     </template>
+    <button
+      v-if="badgeErrors.length > 0"
+      class="ua-button ua-error-badge"
+      data-testid="ua-errors-badge"
+      :title="badgeTitle"
+      :aria-label="badgeTitle"
+      @click="click.errors"
+    >
+      ⚠ {{ badgeErrors.length }}
+    </button>
     <span class="ua-count" :title="`${openCount} open annotation(s)`" data-testid="ua-count">{{ openCount }}</span>
     <button
       class="ua-button"

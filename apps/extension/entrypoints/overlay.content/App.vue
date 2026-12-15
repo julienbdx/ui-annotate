@@ -4,11 +4,15 @@ import { send } from "../../lib/messaging";
 import {
   createState,
   draftFromPick,
+  loadDraftErrors,
   openSession,
+  pageDraft,
   rectsOf,
+  refreshPageErrors,
   saveDraft,
   subscribe,
 } from "../../lib/overlay-state";
+import { onPageErrorsChanged } from "../../lib/bridge";
 import { documentRect } from "../../lib/dom-context";
 import { Picker } from "../../lib/picker";
 import type { OverlayAction, Shortcuts } from "../../lib/messages";
@@ -56,8 +60,17 @@ const picker = new Picker(props.host, {
     state.hoverRect = null;
     state.openCardId = null;
     state.draft = draftFromPick(pick);
+    void loadDraftErrors(state, state.draft, false);
   },
 });
+
+/** From the error badge, without annotation mode: intent Fix, new errors checked. */
+function openPageDraft(anchor: { x: number; y: number }) {
+  if (state.draft?.saving) return;
+  state.openCardId = null;
+  state.draft = pageDraft(anchor);
+  void loadDraftErrors(state, state.draft, true);
+}
 
 function setAnnotating(on: boolean) {
   state.annotating = on;
@@ -164,6 +177,7 @@ const mutations = new MutationObserver((records) => {
 });
 
 let unsubscribe: (() => void) | null = null;
+let stopErrors: (() => void) | null = null;
 let subscribedId: string | null = null;
 
 /**
@@ -233,6 +247,8 @@ onMounted(async () => {
   prefs.value = await loadPrefs(location.origin).catch(() => prefs.value);
   shortcuts.value = await send({ type: "shortcuts.get" }).catch(() => null);
   device.value = await send({ type: "device.get" }).catch(() => null);
+  stopErrors = onPageErrorsChanged(() => void refreshPageErrors(state));
+  void refreshPageErrors(state);
   await refreshSession();
 });
 
@@ -251,6 +267,7 @@ onBeforeUnmount(() => {
   browser.storage.onChanged.removeListener(onStorageChanged);
   picker.stop();
   unsubscribe?.();
+  stopErrors?.();
   mutations.disconnect();
   clearInterval(navigationTimer);
   window.removeEventListener("keydown", onKeydown, { capture: true });
@@ -274,6 +291,7 @@ defineExpose({ state });
     <AnnotationEditor
       v-if="state.draft"
       :draft="state.draft"
+      :errors-since="state.errorsSince"
       @save="saveDraft(state)"
       @cancel="cancelDraft"
     />
@@ -298,6 +316,7 @@ defineExpose({ state });
       @update-prefs="updatePrefs"
       :device="device"
       @set-device="setDevice"
+      @open-page="openPageDraft"
     />
   </div>
 </template>
